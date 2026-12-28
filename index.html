@@ -196,7 +196,7 @@ const PROGS = [
   {id:'mysweetlord', style:'Songs', song:true, pc:2, name:'My Sweet Lord', mode:'major', groove:'folk', bpm:84,
    bars:['ii','V','ii','V','ii','V','ii','V','I','vi','I','vi','I','I',['iii°7',2,4,'dim7','Tension'],['VI7',5,9,'dom','Pulls to ii']],
    why:'The first eight bars rock between ii and V, leaning towards home without landing. The next eight finally reach I. Then iii°7 and VI7 bring in notes from outside the key, and VI7 pulls you back to ii to start again.',
-   note:'George Harrison. Put a capo on fret 2 to match the record; the sound here is two frets lower. Start slow: the record is about 121 bpm. This is the main groove and verse only, without the later key change. Still to check by ear: how long Em, A, D and Bm last.'}
+   note:'George Harrison. Put a capo on fret 2 to match the song; the sound here is two frets lower. Start slow: the real song is about 121 bpm. This is the main groove and verse only, without the later key change. Still to check by ear: how long Em, A, D and Bm last.'}
 ];
 const DAILY = PROGS.filter(p => !p.song);
 
@@ -322,7 +322,7 @@ function render(){
   $('progTitle').textContent = `${S.prog.name} in ${keyName(S.pc,m)}`;
   $('why').textContent = S.prog.why;
   $('songNote').hidden = !S.prog.song;
-  $('songNote').textContent = !S.prog.song ? '' : S.pc === S.prog.pc ? S.prog.note : `You have changed key. To match the record, choose ${keyName(S.prog.pc,m)} and put a capo on fret 2.`;
+  $('songNote').textContent = !S.prog.song ? '' : S.pc === S.prog.pc ? S.prog.note : `You have changed key. To match the song, choose ${keyName(S.prog.pc,m)} and put a capo on fret 2.`;
   $('famTitle').textContent = `Chords in ${keyName(S.pc,m)} ${m}`;
   $('famText').textContent = FAMILY[m].text;
   $('sev').hidden = m === 'blues';
