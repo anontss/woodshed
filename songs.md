@@ -1,22 +1,48 @@
 # Songs to learn
 
-Suggested from Spotify playlists. Chord notes are from memory and **unchecked**: confirm by ear or with a trusted chart before adding a song to the page.
+Grouped by what they could teach. The groupings are from memory, and **no chords have been checked yet**: confirm by ear or with a trusted chart before adding a song to the page.
 
-| Song | Artist | What it could teach | Status |
-|---|---|---|---|
-| Blue Moon | Magpie Jazz Trio version | The classic I-vi-ii-V jazz loop | Unchecked |
-| Pretty Pimpin | Kurt Vile | A repeating guitar part over simple chords | Unchecked |
-| Swim and Sleep (Like a Shark) | Unknown Mortal Orchestra | Fingerpicking and moving chord shapes | Unchecked |
+## My list
 
-## Radiohead (favourite band)
+### Fingerpicking
+- [ ] Vincent (Don McLean)
+- [ ] Helplessly Hoping (Crosby, Stills & Nash)
+- [ ] April Come She Will (Simon & Garfunkel)
+- [ ] Scarborough Fair (Simon & Garfunkel)
+- [ ] Blackbird (The Beatles)
+- [ ] From the Morning (Nick Drake)
+- [ ] Bless the Telephone (Labi Siffre)
+- [ ] Cavatina (Stanley Myers)
 
-| Song | What it could teach | Status |
-|---|---|---|
-| Creep | A four-chord loop where a major chord turns minor | Unchecked |
-| No Surprises | Picking a repeating pattern through chord changes | Unchecked |
-| Karma Police | Chord changes that move beyond one simple loop | Unchecked |
+### Rich chord changes
+- [ ] For No One (The Beatles)
+- [ ] Michelle (The Beatles)
+- [ ] And Your Bird Can Sing (The Beatles)
 
-## Maybe later
+### Arpeggios and interlocking parts
+- [ ] Weird Fishes/Arpeggi (Radiohead)
+- [ ] Jigsaw Falling into Place (Radiohead)
+- [ ] Cancel on Me (Bombay Bicycle Club)
+
+### Strumming and groove
+- [ ] My Sweet Lord (George Harrison)
+- [ ] Ooh La La (Faces)
+- [ ] The Past Recedes (John Frusciante)
+- [ ] Feel Good Inc. (Gorillaz)
+
+### Mixing chords and lead
+- [ ] Little Wing (Jimi Hendrix)
+- [ ] Yellow Ledbetter (Pearl Jam)
+- [ ] Sultans of Swing (Dire Straits)
+
+### Artist to confirm
+- [ ] Someday
+- [ ] I Fall Apart
+
+## Suggested from Spotify
+- Blue Moon (Magpie Jazz Trio version)
+- Pretty Pimpin (Kurt Vile)
+- Swim and Sleep (Like a Shark) (Unknown Mortal Orchestra)
 - No Woman (Whitney)
 - What Once Was (Her's)
 - Suck It and See (Arctic Monkeys)
