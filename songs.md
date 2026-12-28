@@ -4,6 +4,8 @@ Grouped by what they could teach. The groupings are from memory, and **no chords
 
 ## My list
 
+A ticked box means I can play it. Starting point, December 2026: none of them yet.
+
 ### Fingerpicking
 - [ ] Vincent (Don McLean)
 - [ ] Helplessly Hoping (Crosby, Stills & Nash)
@@ -23,6 +25,7 @@ Grouped by what they could teach. The groupings are from memory, and **no chords
 - [ ] Weird Fishes/Arpeggi (Radiohead)
 - [ ] Jigsaw Falling into Place (Radiohead)
 - [ ] Cancel on Me (Bombay Bicycle Club)
+- [ ] Someday (The Strokes)
 
 ### Strumming and groove
 - [ ] My Sweet Lord (George Harrison)
@@ -34,10 +37,7 @@ Grouped by what they could teach. The groupings are from memory, and **no chords
 - [ ] Little Wing (Jimi Hendrix)
 - [ ] Yellow Ledbetter (Pearl Jam)
 - [ ] Sultans of Swing (Dire Straits)
-
-### Artist to confirm
-- [ ] Someday
-- [ ] I Fall Apart
+- [ ] I Fall Apart (Rory Gallagher)
 
 ## Suggested from Spotify
 - Blue Moon (Magpie Jazz Trio version)
