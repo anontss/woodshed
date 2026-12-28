@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodshed</title>
+<style>
+:root{
+  --bg:#eceeea; --panel:#f8f9f6; --ink:#1c2320; --soft:#58635d; --line:#cdd3cc;
+  --root:#bf3b26; --third:#2358a6; --fifth:#8a6206; --seventh:#27714f;
+  --neck:#3a2a24; --fret:#8d7c70; --string:#cbbfae;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#161b19; --panel:#1f2623; --ink:#e8ece8; --soft:#a0aca5; --line:#36413b;
+  --root:#dd5d47; --third:#5a8fe0; --fifth:#b98a1f; --seventh:#439a70; --neck:#2a1f1b;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:28px;margin:0;line-height:1.2}
+h2{font-size:20px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.soft{color:var(--soft)}
+section{margin-top:36px}
+header,.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header{justify-content:space-between}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 14px;min-height:42px;cursor:pointer}
+button:hover,select:hover{border-color:var(--soft)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--third);outline-offset:2px}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+label{display:inline-flex;align-items:center;gap:8px}
+input[type=range]{width:130px;accent-color:var(--root)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--root)}
+.session{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:20px}
+.session ol{list-style:none;margin:14px 0;padding:0}
+.session li{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);color:var(--soft)}
+.session li.now{color:var(--ink);font-weight:600}
+.session li.done{text-decoration:line-through}
+#clock{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;min-width:84px}
+.bars{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0}
+.bar{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;text-align:left;min-width:0}
+.bar b{display:block;font-size:22px;line-height:1.2}
+.bar span{color:var(--soft);font-size:14px}
+.bar.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar.on span{color:inherit}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column}
+.card.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.card h3{margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:baseline}
+.card h3 small{font-size:14px;font-weight:400;color:var(--soft)}
+.card .job,.card .notes{font-size:14px;color:var(--soft)}
+.card svg{width:100%;max-width:140px;margin:6px auto;display:block}
+.card .row{gap:6px;margin-top:auto}
+.card button{padding:4px 8px;font-size:14px;min-height:36px;flex:1}
+.neck{overflow-x:auto;margin-top:12px}
+.neck svg{min-width:760px;width:100%;display:block}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:8px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:560px;margin:12px 0}
+.opts .yes{background:var(--seventh);color:#fff;border-color:var(--seventh)}
+.opts .no{background:var(--root);color:#fff;border-color:var(--root)}
+#fb{min-height:48px}
+@media(max-width:560px){.bar{padding:8px}.bar b{font-size:17px}.opts{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Woodshed</h1>
+  <div class="row">
+    <label>Key <select id="key"></select></label>
+    <label>Progression <select id="prog"></select></label>
+  </div>
+</header>
+
+<div class="session">
+  <div class="row" style="justify-content:space-between">
+    <div><h2>Today's session</h2><span class="soft" id="todayText"></span></div>
+    <div class="row" role="group" aria-label="Session length">
+      <button data-len="short">10 min</button><button data-len="long">25 min</button>
+    </div>
+  </div>
+  <ol id="steps"></ol>
+  <div class="row">
+    <span id="clock">2:00</span>
+    <button class="main" id="go">Start session</button>
+    <button id="next">Next step</button>
+    <button id="reload">Back to today's progression</button>
+    <span class="soft" id="log"></span>
+  </div>
+</div>
+
+<section>
+  <h2 id="progTitle"></h2>
+  <p id="why"></p>
+  <div class="row">
+    <button class="main" id="play">Play loop</button>
+    <label>Tempo <input type="range" id="bpm" min="50" max="140" step="2"><output id="bpmOut"></output></label>
+    <label><input type="checkbox" id="guide" checked> Play the chords for me</label>
+  </div>
+  <div class="bars" id="bars"></div>
+  <div class="cards" id="used"></div>
+</section>
+
+<section>
+  <h2 id="neckTitle"></h2>
+  <p class="soft">Find the 3rd of each chord. It decides whether the chord sounds major or minor, and it's a strong note to land on.</p>
+  <div class="neck" id="neck"></div>
+  <div class="key" id="legend"></div>
+</section>
+
+<section>
+  <div class="row" style="justify-content:space-between">
+    <h2 id="famTitle"></h2>
+    <button id="sev" aria-pressed="false">Show 7th chords</button>
+  </div>
+  <p class="soft" id="famText"></p>
+  <div class="cards" id="family"></div>
+</section>
+
+<section>
+  <h2>Quick quiz</h2>
+  <p id="q"></p>
+  <div class="opts" id="opts"></div>
+  <p id="fb" aria-live="polite"></p>
+  <div class="row"><button id="nextQ">Next question</button><span class="soft" id="score"></span></div>
+</section>
+</main>
+
+<script>
+/* ---------- Music theory ---------- */
+const $ = id => document.getElementById(id);
+const L = ['C','D','E','F','G','A','B'], LP = [0,2,4,5,7,9,11];
+const noteName = (li, pc) => {
+  const d = ((pc - LP[li] + 18) % 12) - 6;
+  return L[li] + (d > 0 ? '♯'.repeat(d) : '♭'.repeat(-d));
+};
+// [semitones, letter steps, label, colour]
+const T = {
+  r:[0,0,'R','root'], M3:[4,2,'3','third'], m3:[3,2,'♭3','third'], p5:[7,4,'5','fifth'],
+  d5:[6,4,'♭5','fifth'], M7:[11,6,'7','seventh'], m7:[10,6,'♭7','seventh']
+};
+const Q = {
+  maj:{s:'',t:['r','M3','p5']}, min:{s:'m',t:['r','m3','p5']}, dim:{s:'dim',t:['r','m3','d5']},
+  dom:{s:'7',t:['r','M3','p5','m7']}, maj7:{s:'maj7',t:['r','M3','p5','M7']},
+  m7:{s:'m7',t:['r','m3','p5','m7']}, hdim:{s:'m7♭5',t:['r','m3','d5','m7']}
+};
+// Tonic letter for each pitch, by mode
+const TONIC = { major:[0,1,1,2,2,3,3,4,5,5,6,6], minor:[0,0,1,2,2,3,3,4,4,5,6,6] };
+const tonicLi = (pc, mode) => TONIC[mode === 'minor' ? 'minor' : 'major'][pc];
+const keyName = (pc, mode) => noteName(tonicLi(pc, mode), pc);
+
+// chord spec: [roman, letter steps, semitones, quality, job]
+const FAMILY = {
+  major:{
+    tri:[['I',0,0,'maj','Home'],['ii',1,2,'min','Moving away'],['iii',2,4,'min','Soft home'],['IV',3,5,'maj','Moving away'],['V',4,7,'maj','Wants to go home'],['vi',5,9,'min','Sad home'],['vii°',6,11,'dim','Wants to go home']],
+    sev:[['Imaj7',0,0,'maj7','Home'],['ii7',1,2,'m7','Moving away'],['iii7',2,4,'m7','Soft home'],['IVmaj7',3,5,'maj7','Moving away'],['V7',4,7,'dom','Wants to go home'],['vi7',5,9,'m7','Sad home'],['viiø7',6,11,'hdim','Wants to go home']],
+    text:'Stack every other note of the major scale and you always get this pattern: major, minor, minor, major, major, minor, diminished. Learn the pattern once and it works in all 12 keys.'
+  },
+  minor:{
+    tri:[['i',0,0,'min','Home'],['ii°',1,2,'dim','Moving away'],['♭III',2,3,'maj','Bright home'],['iv',3,5,'min','Moving away'],['v',4,7,'min','Gentle pull home'],['♭VI',5,8,'maj','Moving away'],['♭VII',6,10,'maj','Leads home']],
+    sev:[['i7',0,0,'m7','Home'],['iiø7',1,2,'hdim','Moving away'],['♭IIImaj7',2,3,'maj7','Bright home'],['iv7',3,5,'m7','Moving away'],['v7',4,7,'m7','Gentle pull home'],['♭VImaj7',5,8,'maj7','Moving away'],['♭VII7',6,10,'dom','Leads home']],
+    text:'A minor key shares its chords with the major key three frets higher. A minor and C major use the same seven chords, but a different one feels like home.'
+  },
+  blues:{
+    tri:[['I7',0,0,'dom','Home'],['IV7',3,5,'dom','Moving away'],['V7',4,7,'dom','Wants to go home']],
+    text:'Blues breaks the major-key rule: all three chords are dominant 7ths, even the home chord. That unresolved sound is the style.'
+  }
+};
+FAMILY.blues.sev = FAMILY.blues.tri;
+
+const PROGS = [
+  {id:'pop', style:'Pop / folk', name:'Four-chord loop', mode:'major', groove:'folk', bpm:92, bars:['I','V','vi','IV'],
+   why:'V pulls towards home, but vi arrives instead: it shares two notes with I, so it feels like a sadder version of home. IV then opens the door back to the start. You can hear it in "Let It Be".'},
+  {id:'folk', style:'Pop / folk', name:'Three-chord song', mode:'major', groove:'folk', bpm:100, bars:['I','IV','I','V'],
+   why:'I is home, IV steps away and V creates the pull to return. Between them, these three chords contain every note of the major scale, so they can support almost any simple melody.'},
+  {id:'minorpop', style:'Pop / folk', name:'Sad-start loop', mode:'major', groove:'folk', bpm:84, bars:['vi','IV','I','V'],
+   why:'These are the same four chords as the four-chord loop, but starting on vi. Changing the starting point is enough to make it feel minor. "Zombie" uses this loop.'},
+  {id:'blues12', style:'Blues / rock', name:'12-bar blues', mode:'blues', groove:'blues', bpm:92, bars:['I7','I7','I7','I7','IV7','IV7','I7','I7','V7','IV7','I7','V7'],
+   why:'Three four-bar phrases: stay home, move away and return, then build tension and resolve. The V7 in the last bar is the turnaround that sends you back to the top.'},
+  {id:'rock', style:'Blues / rock', name:'Borrowed ♭VII', mode:'major', groove:'rock', bpm:104, bars:['I',['♭VII',6,10,'maj'],'IV','I'],
+   why:'♭VII isn\'t in the major key. It\'s borrowed from the minor key, which gives rock its rougher edge. From ♭VII to IV to I, each root falls by a fourth. The "Sweet Child O\' Mine" verse uses it.'},
+  {id:'minorrock', style:'Blues / rock', name:'Minor climb', mode:'minor', groove:'rock', bpm:108, bars:['i','♭VII','♭VI','♭VII'],
+   why:'The roots walk down two steps and back up, so the same shape can slide along the neck. There\'s no strong V chord, so it can circle for ever. This is "All Along the Watchtower".'},
+  {id:'251', style:'Jazz / neo-soul / funk', name:'ii–V–I', mode:'major', sev:true, groove:'soul', bpm:80, bars:['ii7','V7','Imaj7','Imaj7'],
+   why:'Away, tension, home. Watch the inner notes: the ♭7 of ii7 drops one fret to become the 3rd of V7, then the ♭7 of V7 drops one fret to become the 3rd of Imaj7. "Autumn Leaves" opens this way.'},
+  {id:'stepdown', style:'Jazz / neo-soul / funk', name:'Step-down soul', mode:'major', sev:true, groove:'soul', bpm:72, bars:['IVmaj7','iii7','ii7','Imaj7'],
+   why:'The roots walk down the scale to home. Starting on IV delays that arrival, and the 7ths soften every change because neighbouring chords slide into each other.'},
+  {id:'dorian', style:'Jazz / neo-soul / funk', name:'Dorian funk vamp', mode:'minor', sev:true, groove:'soul', bpm:96, bars:['i7','i7',['IV7',3,5,'dom'],['IV7',3,5,'dom']],
+   why:'A normal minor key has a minor iv. Making it IV7 raises one note, the 6th of the scale, and that brightness is the Dorian sound. "Oye Como Va" is built on this vamp.'}
+];
+
+/* ---------- Guitar shapes ---------- */
+const TUNING = [40,45,50,55,59,64], X = null;
+const MOVE = {
+  E:{maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],dom:[0,2,0,1,0,0],maj7:[0,X,1,1,0,X],m7:[0,2,0,0,0,0],dim:[0,1,2,0,X,X],hdim:[0,X,0,0,-1,X]},
+  A:{maj:[X,0,2,2,2,0],min:[X,0,2,2,1,0],dom:[X,0,2,0,2,0],maj7:[X,0,2,1,2,0],m7:[X,0,2,0,1,0],dim:[X,0,1,2,1,X],hdim:[X,0,1,0,1,X]}
+};
+const OPEN = {
+  '0maj':[X,3,2,0,1,0],'7maj':[3,2,0,0,0,3],'2maj':[X,X,0,2,3,2],'2min':[X,X,0,2,3,1],
+  '0dom':[X,3,2,3,1,0],'7dom':[3,2,0,0,0,1],'2dom':[X,X,0,2,1,2],'11dom':[X,2,1,2,0,2],
+  '0maj7':[X,3,2,0,0,0],'7maj7':[3,2,0,0,0,2],'2maj7':[X,X,0,2,2,2],'2m7':[X,X,0,2,1,1],'5maj7':[X,X,3,2,1,0]
+};
+function shapes(pc, q){
+  const out = [];
+  if (OPEN[pc+q]) out.push(OPEN[pc+q]);
+  const barre = [['E',(pc+8)%12],['A',(pc+3)%12]].sort((a,b)=>a[1]-b[1]);
+  for (const [s,r] of barre){
+    const f = MOVE[s][q].map(v => v === X ? X : v + r);
+    if (f.some(v => v !== X && v < 0)) continue;
+    if (!out.some(o => String(o) === String(f))) out.push(f);
+  }
+  return out;
+}
+
+/* ---------- State ---------- */
+const store = {
+  get(k,d){ try{ const v = localStorage.getItem('gp_'+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem('gp_'+k, JSON.stringify(v)); }catch(e){} }
+};
+const now = new Date();
+const dayNo = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())/864e5);
+const dateKey = n => new Date(n*864e5).toISOString().slice(0,10);
+const S = { pc:7, prog:PROGS[0], sev:false, sel:null, shape:{}, len:store.get('len','short') };
+
+function todays(){
+  const p = PROGS[dayNo % PROGS.length];
+  const keys = p.mode === 'minor' ? [9,4,2,11,7] : [7,2,9,4,0];
+  return { p, pc: keys[dayNo % 5] };
+}
+function chord(spec){
+  const li = tonicLi(S.pc, S.prog.mode), [roman,step,semi,q,job] = spec;
+  const rl = (li+step)%7, rp = (S.pc+semi)%12;
+  const tones = Q[q].t.map(k => { const [s,l,lab,col] = T[k]; return {pc:(rp+s)%12, name:noteName((rl+l)%7,(rp+s)%12), lab, col}; });
+  return { roman, q, job, pc:rp, name:noteName(rl,rp)+Q[q].s, tones };
+}
+function barChords(){
+  const f = FAMILY[S.prog.mode][S.prog.sev ? 'sev' : 'tri'];
+  return S.prog.bars.map(b => chord(Array.isArray(b) ? [...b,'Borrowed colour'] : f.find(x => x[0] === b)));
+}
+const shapeOf = c => { const all = shapes(c.pc,c.q); return all[(S.shape[c.name]||0) % all.length]; };
+
+/* ---------- Drawing ---------- */
+function diagram(c){
+  const f = shapeOf(c), used = f.filter(v => v !== X && v > 0), max = Math.max(...used,1);
+  const base = max <= 4 ? 1 : Math.min(...used), w = 16, h = 18, x0 = 26, y0 = 22;
+  let s = `<svg viewBox="0 0 122 124" role="img" aria-label="${c.name} shape: ${f.map(v => v===X?'x':v).join(' ')}">`;
+  for (let i=0;i<6;i++) s += `<line x1="${x0+i*w}" x2="${x0+i*w}" y1="${y0}" y2="${y0+5*h}" stroke="var(--soft)"/>`;
+  for (let i=0;i<=5;i++) s += `<line x1="${x0}" x2="${x0+5*w}" y1="${y0+i*h}" y2="${y0+i*h}" stroke="var(--soft)" stroke-width="${i===0&&base===1?4:1}"/>`;
+  if (base > 1) s += `<text x="${x0-9}" y="${y0+13}" font-size="11" text-anchor="end" fill="var(--ink)">${base}</text>`;
+  const low = Math.min(...f.filter(v => v !== X)), at = f.map((v,i)=>v===low?i:-1).filter(i=>i>=0), a = at[0], b = at[at.length-1];
+  if (low > 0 && at.length > 1 && !f.slice(a,b+1).includes(X))
+    s += `<line x1="${x0+a*w}" x2="${x0+b*w}" y1="${y0+(low-base+.5)*h}" y2="${y0+(low-base+.5)*h}" stroke="var(--soft)" stroke-width="5" stroke-linecap="round"/>`;
+  f.forEach((v,i) => {
+    const x = x0+i*w;
+    if (v === X){ s += `<text x="${x}" y="15" font-size="12" text-anchor="middle" fill="var(--soft)">×</text>`; return; }
+    const t = c.tones.find(t => t.pc === (TUNING[i]+v)%12), col = `var(--${t.col})`;
+    s += v === 0 ? `<circle cx="${x}" cy="11" r="4.5" fill="none" stroke="${col}" stroke-width="2"/>`
+                 : `<circle cx="${x}" cy="${y0+(v-base+.5)*h}" r="7" fill="${col}"/>`;
+  });
+  return s + '</svg>';
+}
+function card(c){
+  const el = document.createElement('div');
+  el.className = 'card' + (S.sel && S.sel.name === c.name ? ' sel' : '');
+  el.dataset.name = c.name;
+  el.innerHTML = `<h3>${c.name}<small>${c.roman}</small></h3><div class="job">${c.job}</div>${diagram(c)}
+    <div class="notes">${c.tones.map(t => t.name).join(' – ')}</div><div class="row"><button>Hear it</button><button>Other shape</button></div>`;
+  const [hear, other] = el.querySelectorAll('button');
+  hear.setAttribute('aria-label','Hear '+c.name); other.setAttribute('aria-label','Other shape for '+c.name);
+  hear.onclick = () => { select(c); initAudio(); strum(shapeOf(c), AC.currentTime+.03, 1, false); };
+  other.onclick = () => { S.shape[c.name] = (S.shape[c.name]||0)+1; S.sel = c; drawCards(); drawNeck(); };
+  return el;
+}
+function drawCards(){
+  const uniq = []; barChords().forEach(c => { if (!uniq.some(u => u.name === c.name)) uniq.push(c); });
+  $('used').replaceChildren(...uniq.map(card));
+  $('family').replaceChildren(...FAMILY[S.prog.mode][S.sev?'sev':'tri'].map(x => card(chord(x))));
+}
+function drawNeck(){
+  const c = S.sel, names = ['E','A','D','G','B','e'], fw = 60, x0 = 60, y0 = 16, sh = 26;
+  $('neckTitle').textContent = `Where ${c.name} lives on the neck`;
+  let s = `<svg viewBox="0 0 860 196" role="img" aria-label="Notes of ${c.name} on frets 0 to 12"><rect x="${x0}" y="${y0-8}" width="${fw*12+4}" height="${sh*5+16}" fill="var(--neck)"/>`;
+  [3,5,7,9].forEach(n => s += `<circle cx="${x0+(n-.5)*fw}" cy="${y0+2.5*sh}" r="6" fill="var(--fret)" opacity=".55"/>`);
+  [1.5,3.5].forEach(n => s += `<circle cx="${x0+11.5*fw}" cy="${y0+n*sh}" r="6" fill="var(--fret)" opacity=".55"/>`);
+  for (let n=0;n<=12;n++) s += `<line x1="${x0+n*fw}" x2="${x0+n*fw}" y1="${y0-8}" y2="${y0+5*sh+8}" stroke="var(--fret)" stroke-width="${n?2:6}"/>`;
+  for (let i=0;i<6;i++){
+    const y = y0+(5-i)*sh;
+    s += `<text x="8" y="${y+5}" font-size="13" fill="var(--soft)">${names[i]}</text><line x1="${x0}" x2="${x0+12*fw}" y1="${y}" y2="${y}" stroke="var(--string)" stroke-width="${2.6-i*.3}"/>`;
+  }
+  for (let i=0;i<6;i++) for (let n=0;n<=12;n++){
+    const t = c.tones.find(t => t.pc === (TUNING[i]+n)%12); if (!t) continue;
+    const x = n ? x0+(n-.5)*fw : x0-20, y = y0+(5-i)*sh;
+    s += `<circle cx="${x}" cy="${y}" r="11.5" fill="var(--${t.col})"/><text x="${x}" y="${y+4}" font-size="12" font-weight="600" text-anchor="middle" fill="#fff">${t.lab}</text>`;
+  }
+  for (const n of [3,5,7,9,12]) s += `<text x="${x0+(n-.5)*fw}" y="188" font-size="13" text-anchor="middle" fill="var(--soft)">${n}</text>`;
+  $('neck').innerHTML = s + '</svg>';
+  const words = {root:'root',third:'3rd',fifth:'5th',seventh:'7th'};
+  $('legend').innerHTML = c.tones.map(t => `<span><i style="background:var(--${t.col})"></i>${t.name} is the ${words[t.col]} (${t.lab})</span>`).join('');
+}
+function select(c, bar){
+  S.sel = c;
+  document.querySelectorAll('.card').forEach(e => e.classList.toggle('sel', e.dataset.name === c.name));
+  if (bar !== undefined) [...$('bars').children].forEach((e,i) => e.classList.toggle('on', i === bar));
+  drawNeck();
+}
+function render(){
+  const m = S.prog.mode;
+  $('key').innerHTML = Array.from({length:12},(_,i) => `<option value="${i}">${keyName(i,m)}${m==='major'?' major':m==='minor'?' minor':' blues'}</option>`).join('');
+  $('key').value = S.pc; $('prog').value = S.prog.id;
+  $('progTitle').textContent = `${S.prog.name} in ${keyName(S.pc,m)}`;
+  $('why').textContent = S.prog.why;
+  $('famTitle').textContent = `Chords in ${keyName(S.pc,m)} ${m}`;
+  $('famText').textContent = FAMILY[m].text;
+  $('sev').hidden = m === 'blues';
+  $('sev').setAttribute('aria-pressed', S.sev); $('sev').textContent = S.sev ? 'Show basic chords' : 'Show 7th chords';
+  const bc = barChords();
+  $('bars').replaceChildren(...bc.map((c,i) => {
+    const b = document.createElement('button'); b.className = 'bar';
+    b.innerHTML = `<b>${c.name}</b><span>${c.roman}</span>`; b.onclick = () => select(c); return b;
+  }));
+  S.sel = bc[0]; drawCards(); drawNeck();
+}
+function setProg(p, pc){
+  stop(); S.prog = p; if (pc !== undefined) S.pc = pc; S.sev = !!p.sev; S.shape = {};
+  $('bpm').value = p.bpm; $('bpmOut').textContent = p.bpm+' bpm'; render();
+}
+
+/* ---------- Sound ---------- */
+let AC, out, noise, ringing = []; const plucks = {};
+function initAudio(){
+  if (!AC){
+    AC = new (window.AudioContext||window.webkitAudioContext)();
+    out = AC.createDynamicsCompressor(); const g = AC.createGain(); g.gain.value = .8; out.connect(g).connect(AC.destination);
+    noise = AC.createBuffer(1, AC.sampleRate*.2, AC.sampleRate);
+    const d = noise.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  }
+  if (AC.state === 'suspended') AC.resume();
+}
+function pluckBuffer(m){ // Karplus-Strong plucked string
+  if (plucks[m]) return plucks[m];
+  const sr = AC.sampleRate, per = sr/(440*2**((m-69)/12)), N = Math.floor(per-.5), frac = per-.5-N, len = Math.floor(sr*2.4);
+  const buf = AC.createBuffer(1,len,sr), o = buf.getChannelData(0), line = new Float32Array(N+1);
+  let p = 0; for (let i=0;i<=N;i++){ p = .5*p + .5*(Math.random()*2-1); line[i] = p; }
+  const y = new Float32Array(len);
+  for (let i=0;i<len;i++){
+    if (i <= N) y[i] = line[i];
+    else { const a = y[i-N], b = y[i-N-1], c = i-N-2 >= 0 ? y[i-N-2] : 0; y[i] = .996*.5*((1-frac)*(a+b)+frac*(b+c)); }
+    o[i] = y[i]*Math.min(1,(len-i)/2000);
+  }
+  return plucks[m] = buf;
+}
+function pluck(m,t,v){
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = pluckBuffer(m); g.gain.value = v;
+  s.connect(g).connect(out); s.start(t); return {s,g};
+}
+function strum(f,t,v,up){
+  ringing.forEach(r => { r.g.gain.setTargetAtTime(0,t,.02); r.s.stop(t+.15); }); ringing = [];
+  let list = f.map((n,i) => n === X ? null : TUNING[i]+n).filter(n => n !== null);
+  if (up) list = list.slice(-3).reverse();
+  list.forEach((m,i) => ringing.push(pluck(m, t+i*(up?.008:.014), v*.42)));
+}
+function hit(kind,t,v){
+  const g = AC.createGain(); g.connect(out);
+  if (kind === 'kick'){
+    const o = AC.createOscillator(); o.frequency.setValueAtTime(130,t); o.frequency.exponentialRampToValueAtTime(45,t+.1);
+    g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+.22); o.connect(g); o.start(t); o.stop(t+.25);
+  } else {
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), len = kind === 'snare' ? .14 : .045;
+    s.buffer = noise; f.type = kind === 'snare' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 'snare' ? 1900 : 7500;
+    g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+len); s.connect(f).connect(g); s.start(t); s.stop(t+len+.02);
+  }
+}
+// Eight half-beats per bar. swing = where the off-beat falls inside the beat
+const GROOVE = {
+  folk:{swing:.5, strum:[1,0,.8,.5,0,.5,.8,.5], kick:[0,4]},
+  rock:{swing:.5, strum:[1,0,.7,.6,1,0,.7,.6], kick:[0,3,4]},
+  blues:{swing:.66,strum:[1,0,.7,.4,.9,0,.7,.4], kick:[0,4]},
+  soul:{swing:.57,strum:[1,0,0,.6,0,0,.7,0], kick:[0,5]}
+};
+let run = null;
+function start(){
+  initAudio(); const bc = barChords();
+  run = {bc, step:-8, t:AC.currentTime+.1, marks:[], id:0};
+  run.id = setInterval(tick,25); $('play').textContent = 'Stop'; tick(); requestAnimationFrame(follow);
+}
+function stop(){
+  if (!run) return; clearInterval(run.id); run = null;
+  ringing.forEach(r => { try{ r.g.gain.setTargetAtTime(0,AC.currentTime,.03); r.s.stop(AC.currentTime+.2); }catch(e){} }); ringing = [];
+  $('play').textContent = 'Play loop'; [...$('bars').children].forEach(e => e.classList.remove('on'));
+}
+function tick(){
+  if (!run) return; const g = GROOVE[S.prog.groove];
+  while (run.t < AC.currentTime+.2){
+    const beat = 60/ +$('bpm').value, st = run.step, t = run.t, k = ((st%8)+8)%8;
+    if (st < 0){ if (k%2 === 0) hit('hat',t,.6); }
+    else {
+      const bar = Math.floor(st/8) % run.bc.length, c = run.bc[bar];
+      if (k === 0) run.marks.push({t,bar,c});
+      hit('hat',t,k%2?.1:.18); if (g.kick.includes(k)) hit('kick',t,.7); if (k===2||k===6) hit('snare',t,.3);
+      if (k === 0 || k === 4){ const m = 28+((c.pc-4+12)%12); pluck(m,t,.5).s.stop(t+beat*1.8); }
+      if ($('guide').checked && g.strum[k]) strum(shapeOf(c),t,g.strum[k],k%2===1);
+    }
+    run.t += beat*(k%2 ? 1-g.swing : g.swing); run.step++;
+  }
+}
+function follow(){
+  if (!run) return;
+  while (run.marks.length && run.marks[0].t <= AC.currentTime){ const m = run.marks.shift(); select(m.c,m.bar); }
+  requestAnimationFrame(follow);
+}
+
+/* ---------- Session ---------- */
+const PLANS = {
+  short:[[2,'Play the chords','Go through the chord cards slowly. Say each chord\'s number out loud as you play it.'],
+         [5,'Play with the loop','Start slow. After two minutes, turn off "Play the chords for me" and carry the harmony yourself.'],
+         [3,'Change key','Pick a different key and play the same numbers there.']],
+  long:[[3,'Warm up on the key','Play every chord in the key, low to high, saying the numbers.'],
+        [4,'Read why it works','Read the explanation, then play the progression slowly and listen for home, away and tension.'],
+        [7,'Play with the loop','Halfway through, turn off "Play the chords for me". Use the other shapes on the second pass.'],
+        [7,'Find the 3rds','Let the loop play the chords. On each change, play only that chord\'s 3rd, using the neck diagram.'],
+        [4,'Quiz','Answer eight questions. Say the answer before you look at the options.']]
+};
+let ses = {i:0, left:0, on:false, end:0, finished:false};
+const fmt = s => Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function resetSession(){ ses = {i:0, left:PLANS[S.len][0][0]*60, on:false, end:0, finished:false}; drawSession(); }
+function drawSession(){
+  const plan = PLANS[S.len];
+  $('steps').innerHTML = plan.map((p,i) => `<li class="${ses.finished||i<ses.i?'done':i===ses.i?'now':''}"><span>${p[0]} min</span><span>${p[1]}. ${p[2]}</span></li>`).join('');
+  $('clock').textContent = ses.finished ? 'Done' : fmt(ses.left);
+  $('go').textContent = ses.finished ? 'Start again' : ses.on ? 'Pause' : (ses.i || ses.left < plan[0][0]*60) ? 'Resume' : 'Start session';
+  $('next').hidden = ses.finished;
+  $('next').textContent = ses.i === plan.length-1 ? 'Finish' : 'Next step';
+  document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', b.dataset.len === S.len));
+  const log = store.get('log',[]), n = log.filter(d => d > dateKey(dayNo-14)).length;
+  $('log').textContent = n ? `Practised on ${n} of the last 14 days` : '';
+}
+function advance(){
+  const plan = PLANS[S.len];
+  if (ses.i < plan.length-1){ ses.i++; ses.left = plan[ses.i][0]*60; ses.end = Date.now()+ses.left*1000; }
+  else {
+    ses.on = false; ses.finished = true; stop();
+    const log = store.get('log',[]), d = dateKey(dayNo); if (!log.includes(d)) store.set('log',[...log,d]);
+  }
+  drawSession();
+}
+setInterval(() => {
+  if (!ses.on) return;
+  ses.left = Math.max(0, Math.ceil((ses.end-Date.now())/1000));
+  if (ses.left === 0){ initAudio(); [0,.18,.36].forEach((d,i) => pluck(67+i*4,AC.currentTime+d,.5)); advance(); }
+  else $('clock').textContent = fmt(ses.left);
+},250);
+
+/* ---------- Quiz ---------- */
+let quiz, right = 0, asked = 0;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const shuffle = a => { a = [...a]; for (let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+function newQ(){
+  const fam = FAMILY.major.tri, savedPc = S.pc, savedProg = S.prog, kind = pick(['name','number','third']);
+  S.pc = pick([0,2,4,5,7,9,10]); S.prog = PROGS[0];           // borrow the chord builder for a random major key
+  const all = fam.map(x => chord(x)), k = keyName(S.pc,'major'), c = pick(all.slice(0,6));
+  S.pc = savedPc; S.prog = savedProg;
+  const others = f => shuffle([...new Set(all.map(f))].filter(v => v !== f(c))).slice(0,3);
+  if (kind === 'name') quiz = {q:`In ${k} major, what is the ${c.roman} chord?`, a:c.name, o:others(x=>x.name), e:`${c.name} is built on note ${all.indexOf(c)+1} of the ${k} major scale.`};
+  else if (kind === 'number') quiz = {q:`In ${k} major, which number is ${c.name}?`, a:c.roman, o:others(x=>x.roman), e:`${c.name} is the ${c.roman}. Its job: ${c.job.toLowerCase()}.`};
+  else quiz = {q:`What is the 3rd of ${c.name}?`, a:c.tones[1].name, o:others(x=>x.tones[1].name), e:`${c.name} is ${c.tones.map(t=>t.name).join(' – ')}. The 3rd is ${c.tones[1].lab === '3' ? 'four frets above the root, so the chord is major' : 'three frets above the root, so the chord is minor'}.`};
+  $('q').textContent = quiz.q; $('fb').textContent = '';
+  $('opts').replaceChildren(...shuffle([quiz.a,...quiz.o]).map(v => {
+    const b = document.createElement('button'); b.textContent = v;
+    b.onclick = () => {
+      if (quiz.done) return; quiz.done = true; asked++; if (v === quiz.a) right++;
+      [...$('opts').children].forEach(x => { if (x.textContent === quiz.a) x.classList.add('yes'); });
+      if (v !== quiz.a) b.classList.add('no');
+      $('fb').textContent = (v === quiz.a ? 'Correct. ' : `Not quite, it's ${quiz.a}. `)+quiz.e;
+      $('score').textContent = `${right} of ${asked} correct`;
+    };
+    return b;
+  }));
+}
+
+/* ---------- Wiring ---------- */
+const styles = [...new Set(PROGS.map(p => p.style))];
+$('prog').innerHTML = styles.map(s => `<optgroup label="${s}">${PROGS.filter(p => p.style === s).map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');
+$('key').onchange = e => { stop(); S.pc = +e.target.value; S.shape = {}; render(); };
+$('prog').onchange = e => setProg(PROGS.find(p => p.id === e.target.value));
+$('play').onclick = () => run ? stop() : start();
+$('bpm').oninput = e => $('bpmOut').textContent = e.target.value+' bpm';
+$('sev').onclick = () => { S.sev = !S.sev; $('sev').setAttribute('aria-pressed',S.sev); $('sev').textContent = S.sev ? 'Show basic chords' : 'Show 7th chords'; drawCards(); };
+document.querySelectorAll('[data-len]').forEach(b => b.onclick = () => { S.len = b.dataset.len; store.set('len',S.len); resetSession(); });
+$('go').onclick = () => {
+  if (ses.finished) resetSession();
+  initAudio(); ses.on = !ses.on; if (ses.on) ses.end = Date.now()+ses.left*1000; drawSession();
+};
+$('next').onclick = advance;
+$('nextQ').onclick = newQ;
+const td = todays();
+$('todayText').textContent = `${td.p.name} in ${keyName(td.pc,td.p.mode)} (${td.p.style})`;
+$('reload').onclick = () => setProg(td.p, td.pc);
+setProg(td.p, td.pc); resetSession(); newQ();
+</script>
+</body>
+</html>
