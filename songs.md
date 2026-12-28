@@ -29,6 +29,7 @@ A ticked box means I can play it. Starting point, December 2026: none of them ye
 
 ### Strumming and groove
 - [ ] My Sweet Lord (George Harrison)
+  - On the page: groove and verse, capo 2. Chord names compared across two online lessons. Confirmed by me: F♯dim7 and B7 last four beats each. **Unchecked:** the lengths of Em, A, D and Bm (the page uses four beats each, with two bars of D before F♯dim7).
 - [ ] Ooh La La (Faces)
 - [ ] The Past Recedes (John Frusciante)
 - [ ] Feel Good Inc. (Gorillaz)

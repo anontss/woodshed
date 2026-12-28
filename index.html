@@ -94,6 +94,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--root)}
 <section>
   <h2 id="progTitle"></h2>
   <p id="why"></p>
+  <p class="soft" id="songNote" hidden></p>
   <div class="row">
     <button class="main" id="play">Play loop</button>
     <label>Tempo <input type="range" id="bpm" min="50" max="140" step="2"><output id="bpmOut"></output></label>
@@ -139,12 +140,14 @@ const noteName = (li, pc) => {
 // [semitones, letter steps, label, colour]
 const T = {
   r:[0,0,'R','root'], M3:[4,2,'3','third'], m3:[3,2,'♭3','third'], p5:[7,4,'5','fifth'],
-  d5:[6,4,'♭5','fifth'], M7:[11,6,'7','seventh'], m7:[10,6,'♭7','seventh']
+  d5:[6,4,'♭5','fifth'], M7:[11,6,'7','seventh'], m7:[10,6,'♭7','seventh'],
+  d7:[9,6,'♭♭7','seventh']
 };
 const Q = {
   maj:{s:'',t:['r','M3','p5']}, min:{s:'m',t:['r','m3','p5']}, dim:{s:'dim',t:['r','m3','d5']},
   dom:{s:'7',t:['r','M3','p5','m7']}, maj7:{s:'maj7',t:['r','M3','p5','M7']},
-  m7:{s:'m7',t:['r','m3','p5','m7']}, hdim:{s:'m7♭5',t:['r','m3','d5','m7']}
+  m7:{s:'m7',t:['r','m3','p5','m7']}, hdim:{s:'m7♭5',t:['r','m3','d5','m7']},
+  dim7:{s:'dim7',t:['r','m3','d5','d7']}
 };
 // Tonic letter for each pitch, by mode
 const TONIC = { major:[0,1,1,2,2,3,3,4,5,5,6,6], minor:[0,0,1,2,2,3,3,4,4,5,6,6] };
@@ -188,19 +191,26 @@ const PROGS = [
   {id:'stepdown', style:'Jazz / neo-soul / funk', name:'Step-down soul', mode:'major', sev:true, groove:'soul', bpm:72, bars:['IVmaj7','iii7','ii7','Imaj7'],
    why:'The roots walk down the scale to home. Starting on IV delays that arrival, and the 7ths soften every change because neighbouring chords slide into each other.'},
   {id:'dorian', style:'Jazz / neo-soul / funk', name:'Dorian funk vamp', mode:'minor', sev:true, groove:'soul', bpm:96, bars:['i7','i7',['IV7',3,5,'dom'],['IV7',3,5,'dom']],
-   why:'A normal minor key has a minor iv. Making it IV7 raises one note, the 6th of the scale, and that brightness is the Dorian sound. "Oye Como Va" is built on this vamp.'}
+   why:'A normal minor key has a minor iv. Making it IV7 raises one note, the 6th of the scale, and that brightness is the Dorian sound. "Oye Como Va" is built on this vamp.'},
+  // Songs: pc is the key of the shapes you play. They stay out of the daily pick.
+  {id:'mysweetlord', style:'Songs', song:true, pc:2, name:'My Sweet Lord', mode:'major', groove:'folk', bpm:84,
+   bars:['ii','V','ii','V','ii','V','ii','V','I','vi','I','vi','I','I',['iii°7',2,4,'dim7','Tension'],['VI7',5,9,'dom','Pulls to ii']],
+   why:'The first eight bars rock between ii and V, leaning towards home without landing. The next eight finally reach I. Then iii°7 and VI7 bring in notes from outside the key, and VI7 pulls you back to ii to start again.',
+   note:'George Harrison. Put a capo on fret 2 to match the record; the sound here is two frets lower. Start slow: the record is about 121 bpm. This is the main groove and verse only, without the later key change. Still to check by ear: how long Em, A, D and Bm last.'}
 ];
+const DAILY = PROGS.filter(p => !p.song);
 
 /* ---------- Guitar shapes ---------- */
 const TUNING = [40,45,50,55,59,64], X = null;
 const MOVE = {
-  E:{maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],dom:[0,2,0,1,0,0],maj7:[0,X,1,1,0,X],m7:[0,2,0,0,0,0],dim:[0,1,2,0,X,X],hdim:[0,X,0,0,-1,X]},
-  A:{maj:[X,0,2,2,2,0],min:[X,0,2,2,1,0],dom:[X,0,2,0,2,0],maj7:[X,0,2,1,2,0],m7:[X,0,2,0,1,0],dim:[X,0,1,2,1,X],hdim:[X,0,1,0,1,X]}
+  E:{maj:[0,2,2,1,0,0],min:[0,2,2,0,0,0],dom:[0,2,0,1,0,0],maj7:[0,X,1,1,0,X],m7:[0,2,0,0,0,0],dim:[0,1,2,0,X,X],hdim:[0,X,0,0,-1,X],dim7:[0,X,-1,0,-1,X]},
+  A:{maj:[X,0,2,2,2,0],min:[X,0,2,2,1,0],dom:[X,0,2,0,2,0],maj7:[X,0,2,1,2,0],m7:[X,0,2,0,1,0],dim:[X,0,1,2,1,X],hdim:[X,0,1,0,1,X],dim7:[X,0,1,2,1,2]}
 };
 const OPEN = {
   '0maj':[X,3,2,0,1,0],'7maj':[3,2,0,0,0,3],'2maj':[X,X,0,2,3,2],'2min':[X,X,0,2,3,1],
   '0dom':[X,3,2,3,1,0],'7dom':[3,2,0,0,0,1],'2dom':[X,X,0,2,1,2],'11dom':[X,2,1,2,0,2],
-  '0maj7':[X,3,2,0,0,0],'7maj7':[3,2,0,0,0,2],'2maj7':[X,X,0,2,2,2],'2m7':[X,X,0,2,1,1],'5maj7':[X,X,3,2,1,0]
+  '0maj7':[X,3,2,0,0,0],'7maj7':[3,2,0,0,0,2],'2maj7':[X,X,0,2,2,2],'2m7':[X,X,0,2,1,1],'5maj7':[X,X,3,2,1,0],
+  '6dim7':[X,X,1,2,1,2]
 };
 function shapes(pc, q){
   const out = [];
@@ -225,7 +235,7 @@ const dateKey = n => new Date(n*864e5).toISOString().slice(0,10);
 const S = { pc:7, prog:PROGS[0], sev:false, sel:null, shape:{}, len:store.get('len','short') };
 
 function todays(){
-  const p = PROGS[dayNo % PROGS.length];
+  const p = DAILY[dayNo % DAILY.length];
   const keys = p.mode === 'minor' ? [9,4,2,11,7] : [7,2,9,4,0];
   return { p, pc: keys[dayNo % 5] };
 }
@@ -311,6 +321,8 @@ function render(){
   $('key').value = S.pc; $('prog').value = S.prog.id;
   $('progTitle').textContent = `${S.prog.name} in ${keyName(S.pc,m)}`;
   $('why').textContent = S.prog.why;
+  $('songNote').hidden = !S.prog.song;
+  $('songNote').textContent = !S.prog.song ? '' : S.pc === S.prog.pc ? S.prog.note : `You have changed key. To match the record, choose ${keyName(S.prog.pc,m)} and put a capo on fret 2.`;
   $('famTitle').textContent = `Chords in ${keyName(S.pc,m)} ${m}`;
   $('famText').textContent = FAMILY[m].text;
   $('sev').hidden = m === 'blues';
@@ -483,7 +495,7 @@ function newQ(){
 const styles = [...new Set(PROGS.map(p => p.style))];
 $('prog').innerHTML = styles.map(s => `<optgroup label="${s}">${PROGS.filter(p => p.style === s).map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`).join('');
 $('key').onchange = e => { stop(); S.pc = +e.target.value; S.shape = {}; render(); };
-$('prog').onchange = e => setProg(PROGS.find(p => p.id === e.target.value));
+$('prog').onchange = e => { const p = PROGS.find(p => p.id === e.target.value); setProg(p, p.pc); };
 $('play').onclick = () => run ? stop() : start();
 $('bpm').oninput = e => $('bpmOut').textContent = e.target.value+' bpm';
 $('sev').onclick = () => { S.sev = !S.sev; $('sev').setAttribute('aria-pressed',S.sev); $('sev').textContent = S.sev ? 'Show basic chords' : 'Show 7th chords'; drawCards(); };
