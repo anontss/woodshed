@@ -4,16 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Woodshed</title>
+<script>
+// Set light or dark before the page draws. Follows the device until the button is used.
+const darkDevice = matchMedia('(prefers-color-scheme:dark)');
+function setTheme(){
+  let t = null; try { t = JSON.parse(localStorage.getItem('gp_theme')); } catch(e){}
+  document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : darkDevice.matches ? 'dark' : 'light';
+}
+setTheme();
+</script>
 <style>
 :root{
+  color-scheme:light;
   --bg:#eceeea; --panel:#f8f9f6; --ink:#1c2320; --soft:#58635d; --line:#cdd3cc;
   --root:#bf3b26; --third:#2358a6; --fifth:#8a6206; --seventh:#27714f;
   --neck:#3a2a24; --fret:#8d7c70; --string:#cbbfae;
 }
-@media (prefers-color-scheme:dark){:root{
+[data-theme=dark]{
+  color-scheme:dark;
   --bg:#161b19; --panel:#1f2623; --ink:#e8ece8; --soft:#a0aca5; --line:#36413b;
   --root:#dd5d47; --third:#5a8fe0; --fifth:#b98a1f; --seventh:#439a70; --neck:#2a1f1b;
-}}
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 main{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
@@ -77,6 +88,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog label{display:block;margin-bottom:12px}
 dialog input{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:42px}
+dialog input[hidden]{display:none}
 button:disabled{opacity:.5;cursor:default}
 @media(max-width:560px){.bar{padding:8px}.bar b{font-size:17px}.opts{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr 1fr}}
 </style>
@@ -88,6 +100,7 @@ button:disabled{opacity:.5;cursor:default}
   <div class="row">
     <label>Key <select id="key"></select></label>
     <label>Progression <select id="prog"></select></label>
+    <button id="theme"></button>
     <button id="acct" disabled>Sign in</button>
   </div>
 </header>
@@ -152,6 +165,7 @@ button:disabled{opacity:.5;cursor:default}
   <ul class="goals" id="goals"></ul>
   <div class="chart" id="chart" role="img"></div>
   <dl id="facts"></dl>
+  <p style="margin-top:20px"><button id="changePass" hidden>Change password</button> <span class="soft" id="passDone" role="status"></span></p>
 </section>
 </main>
 
@@ -162,6 +176,18 @@ button:disabled{opacity:.5;cursor:default}
     <label>Password <input type="password" id="pass" autocomplete="current-password" required></label>
     <p id="signMsg" role="alert"></p>
     <div class="row"><button class="main" id="signGo">Sign in</button><button type="button" id="signCancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="passDlg" aria-labelledby="passTitle">
+  <form id="passForm">
+    <h2 id="passTitle">Change password</h2>
+    <input type="email" id="passEmail" autocomplete="username" hidden>
+    <label>Current password <input type="password" id="oldPass" autocomplete="current-password" required></label>
+    <label>New password (at least 8 characters) <input type="password" id="newPass" autocomplete="new-password" minlength="8" required></label>
+    <label>New password again <input type="password" id="newPass2" autocomplete="new-password" minlength="8" required></label>
+    <p id="passMsg" role="alert"></p>
+    <div class="row"><button class="main" id="passGo">Save</button><button type="button" id="passCancel">Cancel</button></div>
   </form>
 </dialog>
 
@@ -628,7 +654,7 @@ function drawProgress(){
   const monday = weekOf(today);
   drawGoals(ss, mins, today);
   $('log').textContent = ses.finished && !ses.saved ? 'Under a minute, so this one wasn\'t saved.' : days ? `Practised on ${days} of the last 14 days` : '';
-  $('acct').textContent = user ? 'Sign out' : 'Sign in'; $('acct').disabled = !sb;
+  $('acct').textContent = user ? 'Sign out' : 'Sign in'; $('acct').disabled = !sb; $('changePass').hidden = !user;
   $('syncText').textContent = !user ? 'You\'re signed out, so new practice is kept on this device. Sign in to send it to your other devices.'
     : syncError || (queue.length ? 'Saving…' : 'Signed in. Your practice syncs across your devices.');
   const top = Math.max(10, ...last14.map(d => mins[dateKey(d)] || 0));
@@ -675,18 +701,40 @@ $('acct').onclick = async () => {
   if (user){ await flush(); await sb.auth.signOut({scope:'local'}); }
   else { $('signMsg').textContent = ''; $('signDlg').showModal(); }
 };
-$('signCancel').onclick = () => $('signDlg').close();
+$('signCancel').onclick = () => { $('pass').value = ''; $('signDlg').close(); };
 $('signDlg').onclose = () => $('pass').value = '';
 $('signForm').onsubmit = async e => {
   e.preventDefault(); $('signGo').disabled = true; $('signMsg').textContent = 'Signing in…';
   const {error} = await sb.auth.signInWithPassword({email:$('email').value.trim(), password:$('pass').value});
   $('signGo').disabled = false;
   if (error) $('signMsg').textContent = error.code === 'invalid_credentials' ? 'That email and password don\'t match.' : 'Couldn\'t sign in: '+error.message;
-  else $('signDlg').close();
+  else { $('pass').value = ''; $('signDlg').close(); }
 };
 const td = todays();
 $('todayText').textContent = `${td.p.name} in ${keyName(td.pc,td.p.mode)} (${td.p.style})`;
 $('reload').onclick = () => setProg(td.p, td.pc);
+const labelTheme = () => $('theme').textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode';
+$('theme').onclick = () => { store.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); setTheme(); labelTheme(); };
+darkDevice.addEventListener('change', () => { setTheme(); labelTheme(); });
+labelTheme();
+const clearPass = () => ['oldPass','newPass','newPass2'].forEach(id => $(id).value = '');
+$('changePass').onclick = () => { clearPass(); $('passMsg').textContent = $('passDone').textContent = ''; $('passEmail').value = user.email; $('passDlg').showModal(); };
+$('passCancel').onclick = () => { clearPass(); $('passDlg').close(); };
+$('passDlg').onclose = clearPass;
+$('passForm').onsubmit = async e => {
+  e.preventDefault(); const say = t => $('passMsg').textContent = t;
+  if ($('newPass').value !== $('newPass2').value) return say('The two new passwords don\'t match.');
+  if ($('newPass').value.length < 8) return say('Use at least 8 characters.');
+  $('passGo').disabled = true; say('Saving…');
+  try {
+    // Check the current password first, so nobody can change it on a device left signed in
+    const check = await sb.auth.signInWithPassword({email:user.email, password:$('oldPass').value});
+    if (check.error) return say(check.error.code === 'invalid_credentials' ? 'Your current password isn\'t right.' : 'Couldn\'t check your password: '+check.error.message);
+    const {error} = await sb.auth.updateUser({password:$('newPass').value});
+    if (error) return say(error.code === 'same_password' ? 'That\'s already your password. Choose a new one.' : 'Couldn\'t change it: '+error.message);
+    clearPass(); $('passDlg').close(); $('passDone').textContent = 'Password changed.';
+  } finally { $('passGo').disabled = false; }
+};
 setProg(td.p, td.pc); resetSession(); newQ();
 // Load the Supabase library last, so the page still works if it can't be reached
 const lib = document.createElement('script');
