@@ -407,12 +407,15 @@ function setProg(p, pc){
 let AC, out, noise, ringing = []; const plucks = {};
 function initAudio(){
   if (!AC){
+    // Tell iPhones this is music, so silent mode doesn't mute it (iOS 16.4 and newer)
+    try{ if (navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){}
     AC = new (window.AudioContext||window.webkitAudioContext)();
     out = AC.createDynamicsCompressor(); const g = AC.createGain(); g.gain.value = .8; out.connect(g).connect(AC.destination);
     noise = AC.createBuffer(1, AC.sampleRate*.2, AC.sampleRate);
     const d = noise.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
   }
-  if (AC.state === 'suspended') AC.resume();
+  // iPhones also use 'interrupted', for example after a phone call
+  if (AC.state !== 'running') AC.resume().catch(() => {});
 }
 function pluckBuffer(m){ // Karplus-Strong plucked string
   if (plucks[m]) return plucks[m];
