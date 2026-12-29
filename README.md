@@ -2,7 +2,7 @@
 
 A guitar practice page for learning chords and harmony. "Woodshedding" is musicians' slang for serious practice.
 
-Open `index.html` in a browser. Nothing to install, and it works offline.
+Open https://anontss.github.io/woodshed/ in a browser. Nothing to install. Signing in syncs practice sessions and quiz answers across devices.
 
 ## What's here
 

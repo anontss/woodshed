@@ -61,6 +61,23 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--root)}
 .opts .yes{background:var(--seventh);color:#fff;border-color:var(--seventh)}
 .opts .no{background:var(--root);color:#fff;border-color:var(--root)}
 #fb{min-height:48px}
+.chart{display:flex;gap:6px;align-items:flex-end;max-width:560px;margin:14px 0}
+.chart div{flex:1;display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--soft)}
+.chart i{display:block;width:100%;background:var(--third);border-radius:3px 3px 0 0;margin:2px 0}
+.chart i.none{background:var(--line)}
+.goals{list-style:none;margin:14px 0 20px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.goals li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.goals b,.goals span{display:block}
+.goals span{font-size:14px;color:var(--soft)}
+.goals progress{width:100%;height:10px;accent-color:var(--seventh)}
+.goals li.done{border-color:var(--seventh)}
+dl{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:6px 16px;margin:0;max-width:68ch}
+dt{color:var(--soft)} dd{margin:0}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:20px;width:min(360px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog label{display:block;margin-bottom:12px}
+dialog input{display:block;width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:42px}
+button:disabled{opacity:.5;cursor:default}
 @media(max-width:560px){.bar{padding:8px}.bar b{font-size:17px}.opts{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -71,6 +88,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--root)}
   <div class="row">
     <label>Key <select id="key"></select></label>
     <label>Progression <select id="prog"></select></label>
+    <button id="acct" disabled>Sign in</button>
   </div>
 </header>
 
@@ -127,7 +145,25 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--root)}
   <p id="fb" aria-live="polite"></p>
   <div class="row"><button id="nextQ">Next question</button><span class="soft" id="score"></span></div>
 </section>
+
+<section>
+  <h2>Your progress</h2>
+  <p class="soft" id="syncText" aria-live="polite"></p>
+  <ul class="goals" id="goals"></ul>
+  <div class="chart" id="chart" role="img"></div>
+  <dl id="facts"></dl>
+</section>
 </main>
+
+<dialog id="signDlg" aria-labelledby="signTitle">
+  <form id="signForm">
+    <h2 id="signTitle">Sign in</h2>
+    <label>Email <input type="email" id="email" autocomplete="username" required></label>
+    <label>Password <input type="password" id="pass" autocomplete="current-password" required></label>
+    <p id="signMsg" role="alert"></p>
+    <div class="row"><button class="main" id="signGo">Sign in</button><button type="button" id="signCancel">Cancel</button></div>
+  </form>
+</dialog>
 
 <script>
 /* ---------- Music theory ---------- */
@@ -231,6 +267,8 @@ const store = {
 };
 const now = new Date();
 const dayNo = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())/864e5);
+// Worked out fresh each time, in case the page stays open past midnight
+const todayNo = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())/864e5); };
 const dateKey = n => new Date(n*864e5).toISOString().slice(0,10);
 const S = { pc:7, prog:PROGS[0], sev:false, sel:null, shape:{}, len:store.get('len','short') };
 
@@ -434,9 +472,10 @@ const PLANS = {
         [7,'Find the 3rds','Let the loop play the chords. On each change, play only that chord\'s 3rd, using the neck diagram.'],
         [4,'Quiz','Answer eight questions. Say the answer before you look at the options.']]
 };
-let ses = {i:0, left:0, on:false, end:0, finished:false};
+const newSession = left => ({i:0, left, on:false, end:0, finished:false, saved:false, spent:0, played:{}});
+let ses = newSession(0);
 const fmt = s => Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-function resetSession(){ ses = {i:0, left:PLANS[S.len][0][0]*60, on:false, end:0, finished:false}; drawSession(); }
+function resetSession(){ ses = newSession(PLANS[S.len][0][0]*60); drawSession(); }
 function drawSession(){
   const plan = PLANS[S.len];
   $('steps').innerHTML = plan.map((p,i) => `<li class="${ses.finished||i<ses.i?'done':i===ses.i?'now':''}"><span>${p[0]} min</span><span>${p[1]}. ${p[2]}</span></li>`).join('');
@@ -445,20 +484,28 @@ function drawSession(){
   $('next').hidden = ses.finished;
   $('next').textContent = ses.i === plan.length-1 ? 'Finish' : 'Next step';
   document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', b.dataset.len === S.len));
-  const log = store.get('log',[]), n = log.filter(d => d > dateKey(dayNo-14)).length;
-  $('log').textContent = n ? `Practised on ${n} of the last 14 days` : '';
+  drawProgress();
 }
+const playing = () => ({progression:S.prog.id, key:keyName(S.pc,S.prog.mode)+(S.prog.mode === 'minor' ? 'm' : ''), tempo:+$('bpm').value});
 function advance(){
   const plan = PLANS[S.len];
+  ses.spent += plan[ses.i][0]*60 - ses.left;
   if (ses.i < plan.length-1){ ses.i++; ses.left = plan[ses.i][0]*60; ses.end = Date.now()+ses.left*1000; }
   else {
     ses.on = false; ses.finished = true; stop();
-    const log = store.get('log',[]), d = dateKey(dayNo); if (!log.includes(d)) store.set('log',[...log,d]);
+    if (ses.spent >= 60){
+      // Save whichever progression and key were on screen the longest
+      const best = Object.values(ses.played).sort((a,b) => b.ticks-a.ticks)[0] || playing();
+      ses.saved = true;
+      record('sessions', {finished_at:new Date().toISOString(), planned_minutes:S.len === 'short' ? 10 : 25, seconds:Math.round(ses.spent), progression:best.progression, key:best.key, tempo:best.tempo});
+    }
   }
   drawSession();
 }
 setInterval(() => {
   if (!ses.on) return;
+  const p = playing(), id = p.progression+p.key;
+  ses.played[id] = {...p, ticks:(ses.played[id] ? ses.played[id].ticks : 0)+1};
   ses.left = Math.max(0, Math.ceil((ses.end-Date.now())/1000));
   if (ses.left === 0){ initAudio(); [0,.18,.36].forEach((d,i) => pluck(67+i*4,AC.currentTime+d,.5)); advance(); }
   else $('clock').textContent = fmt(ses.left);
@@ -477,11 +524,13 @@ function newQ(){
   if (kind === 'name') quiz = {q:`In ${k} major, what is the ${c.roman} chord?`, a:c.name, o:others(x=>x.name), e:`${c.name} is built on note ${all.indexOf(c)+1} of the ${k} major scale.`};
   else if (kind === 'number') quiz = {q:`In ${k} major, which number is ${c.name}?`, a:c.roman, o:others(x=>x.roman), e:`${c.name} is the ${c.roman}. Its job: ${c.job.toLowerCase()}.`};
   else quiz = {q:`What is the 3rd of ${c.name}?`, a:c.tones[1].name, o:others(x=>x.tones[1].name), e:`${c.name} is ${c.tones.map(t=>t.name).join(' – ')}. The 3rd is ${c.tones[1].lab === '3' ? 'four frets above the root, so the chord is major' : 'three frets above the root, so the chord is minor'}.`};
+  Object.assign(quiz, {kind, key:k, chord:c.roman});
   $('q').textContent = quiz.q; $('fb').textContent = '';
   $('opts').replaceChildren(...shuffle([quiz.a,...quiz.o]).map(v => {
     const b = document.createElement('button'); b.textContent = v;
     b.onclick = () => {
       if (quiz.done) return; quiz.done = true; asked++; if (v === quiz.a) right++;
+      record('quiz_answers', {answered_at:new Date().toISOString(), kind:quiz.kind, key:quiz.key, chord:quiz.chord, right_answer:quiz.a, correct:v === quiz.a});
       [...$('opts').children].forEach(x => { if (x.textContent === quiz.a) x.classList.add('yes'); });
       if (v !== quiz.a) b.classList.add('no');
       $('fb').textContent = (v === quiz.a ? 'Correct. ' : `Not quite, it's ${quiz.a}. `)+quiz.e;
@@ -489,6 +538,122 @@ function newQ(){
     };
     return b;
   }));
+}
+
+/* ---------- Saving and sync ---------- */
+// The publishable key is meant to be public. The database's own rules keep each person's rows private.
+const SB_URL = 'https://ssqprdiarwkvsfvzcoyc.supabase.co', SB_KEY = 'sb_publishable_gl0Iz4GxiaMGswWmtVB2WA_QKpsyZ3I';
+let sb = null, user = null, flushing = false, pullTimer = 0, syncError = '';
+let saved = store.get('cache', {sessions:[], quiz_answers:[]});  // last copy from the database
+let queue = store.get('queue', []);                              // waiting to be sent
+const rows = table => {
+  const seen = new Set(saved[table].map(r => r.id));
+  return [...queue.filter(q => q.table === table && !seen.has(q.row.id)).map(q => q.row), ...saved[table]];
+};
+function record(table, row){
+  queue = [...queue, {table, row:{id:crypto.randomUUID(), day:dateKey(todayNo()), ...row}}].slice(-1000);
+  store.set('queue', queue); drawProgress(); flush();
+}
+async function flush(){
+  if (!user || flushing) return;
+  flushing = true; syncError = '';
+  try {
+    while (user && queue.length){
+      const q = queue[0], {error} = await sb.from(q.table).upsert(q.row, {onConflict:'id', ignoreDuplicates:true});
+      if (error && !/^2[23]/.test(error.code || '')){ syncError = 'Can\'t save online right now. It\'s kept on this device and will be sent later.'; break; }
+      if (error) console.warn('Database refused a row', error.message);
+      else saved[q.table].unshift(q.row);
+      queue = queue.filter(x => x !== q); store.set('queue', queue); store.set('cache', saved);
+    }
+  } finally { flushing = false; }
+  drawProgress();
+}
+async function pull(){
+  if (!user) return;
+  const who = user.id, [s,a] = await Promise.all([
+    sb.from('sessions').select('id,day,finished_at,planned_minutes,seconds,progression,key,tempo').order('finished_at',{ascending:false}).limit(1000),
+    sb.from('quiz_answers').select('id,day,answered_at,kind,key,chord,right_answer,correct').order('answered_at',{ascending:false}).limit(500)]);
+  if (!user || user.id !== who) return;
+  if (s.error || a.error) syncError = 'Can\'t load your progress right now. This is the last copy saved on this device.';
+  else { saved = {sessions:s.data, quiz_answers:a.data}; store.set('cache', saved); }
+  drawProgress();
+}
+const refresh = () => { clearTimeout(pullTimer); pullTimer = setTimeout(async () => { await flush(); await pull(); }, 300); };
+function startSync(){
+  sb = supabase.createClient(SB_URL, SB_KEY);
+  sb.auth.onAuthStateChange((event, session) => {
+    const before = user && user.id; user = session ? session.user : null;
+    if (event === 'SIGNED_OUT'){ saved = {sessions:[], quiz_answers:[]}; store.set('cache', saved); sb.removeAllChannels(); }
+    if (user && user.id !== before) setTimeout(() => {
+      const ch = sb.channel('progress');
+      ['sessions','quiz_answers'].forEach(table => ch.on('postgres_changes', {event:'*', schema:'public', table}, refresh));
+      ch.subscribe();
+    }, 0);
+    if (user) refresh();
+    drawProgress();
+  });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+addEventListener('online', refresh);
+
+/* ---------- Progress ---------- */
+const WEEKLY_GOAL = 3; // days per week
+const weekOf = d => d - (new Date(d*864e5).getUTCDay()+6)%7;  // the Monday of that day's week
+const dayNum = key => Math.floor(Date.parse(key)/864e5);
+const keyPc = k => { const n = k.replace(/m$/,''); return (LP[L.indexOf(n[0])] + (n.split('♯').length-1) - (n.split('♭').length-1) + 12) % 12; };
+function drawGoals(ss, mins, today){
+  const weeks = {}; Object.keys(mins).forEach(k => { const w = weekOf(dayNum(k)); weeks[w] = (weeks[w] || 0)+1; });
+  const now = weeks[weekOf(today)] || 0, met = Object.values(weeks).filter(n => n >= WEEKLY_GOAL).length;
+  const minutes = Math.floor(ss.reduce((t,s) => t+s.seconds, 0)/60), keys = new Set(ss.map(s => keyPc(s.key))).size;
+  const song = PROGS.find(p => p.song && ss.some(s => s.progression === p.id));
+  const goals = [
+    ['This week', now, WEEKLY_GOAL, `${now} of ${WEEKLY_GOAL} days. Weeks reached so far: ${met}`],
+    ['100 minutes', minutes, 100, `${Math.min(minutes,100)} of 100 minutes`],
+    ['All 12 keys', keys, 12, `${keys} of 12 keys`],
+    ['First song', song ? 1 : 0, 1, song ? `Practised ${song.name}` : 'Practise a song for a session']
+  ];
+  $('goals').replaceChildren(...goals.map(([name,n,max,text]) => {
+    const li = document.createElement('li'), b = document.createElement('b'), bar = document.createElement('progress'), t = document.createElement('span');
+    if (n >= max) li.className = 'done';
+    b.textContent = (n >= max ? '✓ ' : '')+name; bar.max = max; bar.value = Math.min(n,max); bar.setAttribute('aria-label', name); t.textContent = text;
+    li.append(b, bar, t); return li;
+  }));
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function drawProgress(){
+  const ss = rows('sessions'), qa = rows('quiz_answers'), today = todayNo(), mins = {};
+  ss.forEach(s => mins[s.day] = (mins[s.day] || 0) + s.seconds/60);
+  const total = (from, to) => { let t = 0; for (let d = from; d <= to; d++) t += mins[dateKey(d)] || 0; return Math.round(t); };
+  const last14 = Array.from({length:14}, (_,i) => today-13+i), days = last14.filter(d => dateKey(d) in mins).length;
+  const monday = weekOf(today);
+  drawGoals(ss, mins, today);
+  $('log').textContent = ses.finished && !ses.saved ? 'Under a minute, so this one wasn\'t saved.' : days ? `Practised on ${days} of the last 14 days` : '';
+  $('acct').textContent = user ? 'Sign out' : 'Sign in'; $('acct').disabled = !sb;
+  $('syncText').textContent = !user ? 'You\'re signed out, so new practice is kept on this device. Sign in to send it to your other devices.'
+    : syncError || (queue.length ? 'Saving…' : 'Signed in. Your practice syncs across your devices.');
+  const top = Math.max(10, ...last14.map(d => mins[dateKey(d)] || 0));
+  $('chart').replaceChildren(...last14.map(d => {
+    const m = Math.round(mins[dateKey(d)] || 0), date = new Date(d*864e5), col = document.createElement('div');
+    const n = document.createElement('span'), bar = document.createElement('i'), day = document.createElement('span');
+    n.textContent = m || ''; bar.style.height = (m ? Math.max(4, m/top*80) : 2)+'px'; if (!m) bar.className = 'none';
+    day.textContent = 'SMTWTFS'[date.getUTCDay()]; col.title = `${dateKey(d)}: ${m} min`; col.append(n, bar, day); return col;
+  }));
+  $('chart').setAttribute('aria-label', `Minutes practised per day. ${plural(days,'day')} of the last 14, ${total(today-13,today)} minutes in total.`);
+  const facts = [['This week', `${total(monday,today)} min (last week: ${total(monday-7,monday-1)} min)`]];
+  const played = PROGS.filter(p => ss.some(s => s.progression === p.id)), fresh = PROGS.filter(p => !played.includes(p));
+  if (played.length){
+    facts.push(['Covered', played.map(p => p.name).join(', ')]);
+    if (fresh.length) facts.push(['Not tried yet', fresh.map(p => p.name).join(', ')]);
+    facts.push(['Keys', [...new Set(ss.map(s => s.key))].join(', ')]);
+  }
+  const tempos = played.map(p => ({p, t:ss.filter(s => s.progression === p.id).sort((a,b) => a.finished_at < b.finished_at ? -1 : 1).map(s => s.tempo)}));
+  if (tempos.length) facts.push(['Fastest tempo', tempos.map(({p,t}) => { const best = Math.max(...t); return `${p.name}: ${best} bpm${best > t[0] ? ` (started at ${t[0]})` : ''}`; }).join('; ')]);
+  if (qa.length) facts.push(['Quiz', `${qa.filter(a => a.correct).length} of ${qa.length} correct`]);
+  const groups = {}; qa.forEach(a => { const g = groups[a.kind+a.chord] ||= {a, n:0, ok:0}; g.n++; if (a.correct) g.ok++; });
+  const weak = Object.values(groups).filter(g => g.n >= 3 && g.ok/g.n < .7).sort((x,y) => x.ok/x.n - y.ok/y.n).slice(0,3);
+  const skill = {name:'naming the', number:'recognising the', third:'finding the 3rd of the'};
+  if (weak.length) facts.push(['Work on', weak.map(g => `${skill[g.a.kind]} ${g.a.chord} chord (${g.ok} of ${g.n} right)`).join('; ')]);
+  $('facts').replaceChildren(...facts.flatMap(([k,v]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; return [a,b]; }));
 }
 
 /* ---------- Wiring ---------- */
@@ -506,10 +671,29 @@ $('go').onclick = () => {
 };
 $('next').onclick = advance;
 $('nextQ').onclick = newQ;
+$('acct').onclick = async () => {
+  if (user){ await flush(); await sb.auth.signOut({scope:'local'}); }
+  else { $('signMsg').textContent = ''; $('signDlg').showModal(); }
+};
+$('signCancel').onclick = () => $('signDlg').close();
+$('signDlg').onclose = () => $('pass').value = '';
+$('signForm').onsubmit = async e => {
+  e.preventDefault(); $('signGo').disabled = true; $('signMsg').textContent = 'Signing in…';
+  const {error} = await sb.auth.signInWithPassword({email:$('email').value.trim(), password:$('pass').value});
+  $('signGo').disabled = false;
+  if (error) $('signMsg').textContent = error.code === 'invalid_credentials' ? 'That email and password don\'t match.' : 'Couldn\'t sign in: '+error.message;
+  else $('signDlg').close();
+};
 const td = todays();
 $('todayText').textContent = `${td.p.name} in ${keyName(td.pc,td.p.mode)} (${td.p.style})`;
 $('reload').onclick = () => setProg(td.p, td.pc);
 setProg(td.p, td.pc); resetSession(); newQ();
+// Load the Supabase library last, so the page still works if it can't be reached
+const lib = document.createElement('script');
+lib.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+lib.integrity = 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p'; lib.crossOrigin = 'anonymous';
+lib.onload = startSync; lib.onerror = () => $('syncText').textContent = 'Can\'t reach the sync service. Practice is kept on this device for now; reload to try again.';
+document.head.append(lib);
 </script>
 </body>
 </html>
